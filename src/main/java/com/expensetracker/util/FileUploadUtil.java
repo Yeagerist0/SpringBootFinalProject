@@ -50,42 +50,39 @@ public class FileUploadUtil {
     
     public String uploadFile(MultipartFile file, String folder) {
         validateFile(file);
-        
+        String safeFolder = sanitizeFolder(folder);
+
         String fileName = generateFileName(file.getOriginalFilename());
-        String key = folder + "/" + fileName;
-        
-        try {
-            S3Client s3Client = getS3Client();
-            
+        String key = safeFolder + "/" + fileName;
+
+        try (S3Client s3Client = getS3Client()) {
             PutObjectRequest putObjectRequest = PutObjectRequest.builder()
                     .bucket(bucketName)
                     .key(key)
                     .contentType(file.getContentType())
                     .build();
-            
+
             s3Client.putObject(putObjectRequest, RequestBody.fromBytes(file.getBytes()));
-            
+
             String fileUrl = String.format("https://%s.s3.%s.amazonaws.com/%s", bucketName, region, key);
             log.info("File uploaded successfully: {}", fileUrl);
-            
+
             return fileUrl;
         } catch (IOException e) {
             log.error("Error uploading file to S3", e);
             throw new BadRequestException("Failed to upload file");
         }
     }
-    
+
     public void deleteFile(String fileUrl) {
-        try {
+        try (S3Client s3Client = getS3Client()) {
             String key = extractKeyFromUrl(fileUrl);
-            
-            S3Client s3Client = getS3Client();
-            
+
             DeleteObjectRequest deleteObjectRequest = DeleteObjectRequest.builder()
                     .bucket(bucketName)
                     .key(key)
                     .build();
-            
+
             s3Client.deleteObject(deleteObjectRequest);
             log.info("File deleted successfully: {}", fileUrl);
         } catch (Exception e) {
@@ -93,24 +90,35 @@ public class FileUploadUtil {
             // Don't throw exception, just log the error
         }
     }
-    
+
     private void validateFile(MultipartFile file) {
-        if (file.isEmpty()) {
+        if (file == null || file.isEmpty()) {
             throw new BadRequestException("File is empty");
         }
-        
+
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new BadRequestException("File size exceeds maximum allowed size of 10MB");
         }
-        
+
         String extension = getFileExtension(file.getOriginalFilename());
         if (!ALLOWED_EXTENSIONS.contains(extension.toLowerCase())) {
             throw new BadRequestException("File type not allowed. Allowed types: " + String.join(", ", ALLOWED_EXTENSIONS));
         }
     }
-    
+
+    private String sanitizeFolder(String folder) {
+        if (folder == null || folder.isBlank()) {
+            return "uploads";
+        }
+        String cleaned = folder.replace('\\', '/').replaceAll("^/+|/+$", "");
+        if (cleaned.isEmpty() || cleaned.contains("..")) {
+            throw new BadRequestException("Invalid upload folder");
+        }
+        return cleaned;
+    }
+
     private String generateFileName(String originalFilename) {
-        String extension = getFileExtension(originalFilename);
+        String extension = getFileExtension(originalFilename).toLowerCase();
         return UUID.randomUUID().toString() + "." + extension;
     }
     
