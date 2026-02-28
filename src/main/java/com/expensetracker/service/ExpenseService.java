@@ -40,9 +40,12 @@ public class ExpenseService {
     @Transactional
     @CacheEvict(value = "expenses", key = "#userId")
     public ExpenseResponse createExpense(String userId, ExpenseRequest request) {
-        // Validate category
+        // Validate category and ensure it belongs to the user or is a default system category
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "id", request.getCategoryId()));
+        if (!category.isDefaultCategory() && !userId.equals(category.getUserId())) {
+            throw new BadRequestException("You don't have access to this category");
+        }
         
         Expense expense = new Expense();
         expense.setUserId(userId);
@@ -113,7 +116,9 @@ public class ExpenseService {
     @Transactional(readOnly = true)
     public PagedResponse<ExpenseResponse> getExpensesByDateRange(
             String userId, LocalDate startDate, LocalDate endDate, int page, int size) {
-        
+        if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+            throw new BadRequestException("End date must be on or after start date");
+        }
         Pageable pageable = PageRequest.of(page, size, Sort.by("date").descending());
         Page<Expense> expensePage = expenseRepository.findByUserIdAndDateBetween(userId, startDate, endDate, pageable);
         
@@ -169,9 +174,12 @@ public class ExpenseService {
             throw new BadRequestException("You cannot update this expense");
         }
         
-        // Validate category
+        // Validate category and ensure it belongs to the user or is a default system category
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "id", request.getCategoryId()));
+        if (!category.isDefaultCategory() && !userId.equals(category.getUserId())) {
+            throw new BadRequestException("You don't have access to this category");
+        }
         
         expense.setCategoryId(request.getCategoryId());
         expense.setAmount(request.getAmount());
