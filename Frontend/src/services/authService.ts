@@ -20,12 +20,15 @@ export const authService = {
 
   logout: async (): Promise<void> => {
     const refreshToken = localStorage.getItem('refreshToken');
-    if (refreshToken) {
-      await apiClient.post('/auth/logout', { refreshToken });
+    try {
+      if (refreshToken) {
+        await apiClient.post('/auth/logout', { refreshToken });
+      }
+    } finally {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
     }
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
   },
 
   refreshToken: async (refreshToken: string): Promise<string> => {

@@ -6,14 +6,17 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatCurrency(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-  }).format(amount);
+  }).format(safe);
 }
 
 export function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString('en-IN', {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return 'Invalid date';
+  return parsed.toLocaleDateString('en-IN', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -21,7 +24,9 @@ export function formatDate(date: string): string {
 }
 
 export function formatDateTime(date: string): string {
-  return new Date(date).toLocaleString('en-IN', {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return 'Invalid date';
+  return parsed.toLocaleString('en-IN', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -39,6 +44,6 @@ export function getMonthName(monthIndex: number): string {
 }
 
 export function calculatePercentage(value: number, total: number): number {
-  if (total === 0) return 0;
+  if (!Number.isFinite(value) || !Number.isFinite(total) || total <= 0) return 0;
   return Math.round((value / total) * 100);
 }
