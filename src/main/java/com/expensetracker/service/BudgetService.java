@@ -37,19 +37,31 @@ public class BudgetService {
     private final UserRepository userRepository;
     private final EmailUtil emailUtil;
     
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null) {
+            throw new BadRequestException("Start date and end date are required");
+        }
+        if (endDate.isBefore(startDate)) {
+            throw new BadRequestException("End date must be after start date");
+        }
+    }
+
+    private void validateCategoryAccess(String userId, String categoryId) {
+        if (categoryId == null) {
+            return;
+        }
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category", "id", categoryId));
+        if (!category.isDefaultCategory() && !userId.equals(category.getUserId())) {
+            throw new BadRequestException("You don't have access to this category");
+        }
+    }
+
     @Transactional
     @CacheEvict(value = "budgets", key = "#userId")
     public BudgetResponse createBudget(String userId, BudgetRequest request) {
-        // Validate dates
-        if (request.getEndDate().isBefore(request.getStartDate())) {
-            throw new BadRequestException("End date must be after start date");
-        }
-        
-        // Validate category if provided
-        if (request.getCategoryId() != null) {
-            categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category", "id", request.getCategoryId()));
-        }
+        validateDateRange(request.getStartDate(), request.getEndDate());
+        validateCategoryAccess(userId, request.getCategoryId());
         
         Budget budget = new Budget();
         budget.setUserId(userId);
@@ -119,16 +131,8 @@ public class BudgetService {
             throw new BadRequestException("You cannot update this budget");
         }
         
-        // Validate dates
-        if (request.getEndDate().isBefore(request.getStartDate())) {
-            throw new BadRequestException("End date must be after start date");
-        }
-        
-        // Validate category if provided
-        if (request.getCategoryId() != null) {
-            categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category", "id", request.getCategoryId()));
-        }
+        validateDateRange(request.getStartDate(), request.getEndDate());
+        validateCategoryAccess(userId, request.getCategoryId());
         
         budget.setCategoryId(request.getCategoryId());
         budget.setAmount(request.getAmount());
