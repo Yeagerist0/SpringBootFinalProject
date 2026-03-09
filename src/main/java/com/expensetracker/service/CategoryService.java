@@ -59,14 +59,18 @@ public class CategoryService {
     @Transactional
     @CacheEvict(value = "categories", key = "#userId")
     public CategoryResponse createCategory(String userId, CategoryRequest request) {
+        String name = request.getName() == null ? "" : request.getName().trim();
+        if (name.isEmpty()) {
+            throw new BadRequestException("Category name is required");
+        }
         // Check if category with same name already exists for user
-        if (categoryRepository.existsByUserIdAndName(userId, request.getName())) {
-            throw new BadRequestException("Category with name '" + request.getName() + "' already exists");
+        if (categoryRepository.existsByUserIdAndName(userId, name)) {
+            throw new BadRequestException("Category with name '" + name + "' already exists");
         }
         
         Category category = new Category();
         category.setUserId(userId);
-        category.setName(request.getName());
+        category.setName(name);
         category.setDescription(request.getDescription());
         category.setIcon(request.getIcon());
         category.setColor(request.getColor());
@@ -94,7 +98,7 @@ public class CategoryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "id", categoryId));
         
         // Check if category belongs to user
-        if (!category.getUserId().equals(userId) && !category.isDefaultCategory()) {
+        if (!category.isDefaultCategory() && !userId.equals(category.getUserId())) {
             throw new BadRequestException("You don't have access to this category");
         }
         
@@ -107,14 +111,14 @@ public class CategoryService {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "id", categoryId));
         
-        // Check if category belongs to user
-        if (!category.getUserId().equals(userId)) {
-            throw new BadRequestException("You cannot update this category");
-        }
-        
         // Check if default category
         if (category.isDefaultCategory()) {
             throw new BadRequestException("Default categories cannot be updated");
+        }
+        
+        // Check if category belongs to user
+        if (!userId.equals(category.getUserId())) {
+            throw new BadRequestException("You cannot update this category");
         }
         
         // Check if name already exists (excluding current category)
@@ -143,14 +147,14 @@ public class CategoryService {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "id", categoryId));
         
-        // Check if category belongs to user
-        if (!category.getUserId().equals(userId)) {
-            throw new BadRequestException("You cannot delete this category");
-        }
-        
         // Check if default category
         if (category.isDefaultCategory()) {
             throw new BadRequestException("Default categories cannot be deleted");
+        }
+        
+        // Check if category belongs to user
+        if (!userId.equals(category.getUserId())) {
+            throw new BadRequestException("You cannot delete this category");
         }
         
         categoryRepository.delete(category);
