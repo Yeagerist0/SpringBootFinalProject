@@ -1,6 +1,7 @@
 package com.expensetracker.service;
 
 import com.expensetracker.dto.analytics.AnalyticsResponse;
+import com.expensetracker.exception.BadRequestException;
 import com.expensetracker.model.Category;
 import com.expensetracker.model.Expense;
 import com.expensetracker.repository.CategoryRepository;
@@ -28,9 +29,19 @@ public class AnalyticsService {
     private final CategoryRepository categoryRepository;
     private final MongoTemplate mongoTemplate;
     
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null) {
+            throw new BadRequestException("Start date and end date are required");
+        }
+        if (endDate.isBefore(startDate)) {
+            throw new BadRequestException("End date must be on or after start date");
+        }
+    }
+
     @Transactional(readOnly = true)
     @Cacheable(value = "analytics", key = "#userId + '-' + #startDate + '-' + #endDate")
     public AnalyticsResponse getAnalytics(String userId, LocalDate startDate, LocalDate endDate) {
+        validateDateRange(startDate, endDate);
         List<Expense> expenses = expenseRepository.findExpensesByUserAndDateRange(userId, startDate, endDate);
         
         // Calculate summary
@@ -61,6 +72,7 @@ public class AnalyticsService {
     @Cacheable(value = "categoryAnalytics", key = "#userId + '-' + #categoryId + '-' + #startDate + '-' + #endDate")
     public Map<String, Object> getCategoryAnalytics(String userId, String categoryId, 
                                                      LocalDate startDate, LocalDate endDate) {
+        validateDateRange(startDate, endDate);
         List<Expense> expenses = expenseRepository.findExpensesByUserCategoryAndDateRange(
                 userId, categoryId, startDate, endDate);
         
@@ -152,7 +164,8 @@ public class AnalyticsService {
             List<Expense> expenses, String userId) {
         
         Map<String, List<Expense>> expensesByCategory = expenses.stream()
-                .collect(Collectors.groupingBy(Expense::getCategoryId));
+                .collect(Collectors.groupingBy(e ->
+                        e.getCategoryId() != null ? e.getCategoryId() : "uncategorized"));
         
         BigDecimal totalAmount = expenses.stream()
                 .map(Expense::getAmount)
@@ -222,8 +235,8 @@ public class AnalyticsService {
     private Map<String, BigDecimal> calculatePaymentMethodBreakdown(List<Expense> expenses) {
         return expenses.stream()
                 .collect(Collectors.groupingBy(
-                        expense -> expense.getPaymentMethod().name(),
-                        Collectors.reducing(BigDecimal.ZERO, Expense::getAmount, BigDecimal::add)
+                        expense -> expense.getPaymentMethod() != null ? expense.getPaymentMethod().name() : "UNKNOWN",
+                        Collectors.reducing(BigDecimal.ZERO, e -> e.getAmount() != null ? e.getAmount() : BigDecimal.ZERO, BigDecimal::add)
                 ));
     }
     
