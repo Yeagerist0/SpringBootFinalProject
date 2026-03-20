@@ -31,13 +31,19 @@ public class RateLimitUtil {
     private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
     
     public Bucket resolveBucket(String key) {
-        return cache.computeIfAbsent(key, k -> createNewBucket());
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("Rate limit key must not be blank");
+        }
+        return cache.computeIfAbsent(key.trim(), k -> createNewBucket());
     }
     
     private Bucket createNewBucket() {
+        int safeCapacity = capacity > 0 ? capacity : 60;
+        int safeRefill = refillTokens > 0 ? refillTokens : safeCapacity;
+        int safeDuration = refillDuration > 0 ? refillDuration : 60;
         Bandwidth limit = Bandwidth.classic(
-                capacity,
-                Refill.intervally(refillTokens, Duration.ofSeconds(refillDuration))
+                safeCapacity,
+                Refill.intervally(safeRefill, Duration.ofSeconds(safeDuration))
         );
         return Bucket.builder()
                 .addLimit(limit)
