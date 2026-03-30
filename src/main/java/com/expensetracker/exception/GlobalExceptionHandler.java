@@ -125,7 +125,7 @@ public class GlobalExceptionHandler {
         
         List<ErrorResponse.ValidationError> validationErrors = new ArrayList<>();
         ex.getBindingResult().getAllErrors().forEach(error -> {
-            String fieldName = ((FieldError) error).getField();
+            String fieldName = (error instanceof FieldError fe) ? fe.getField() : error.getObjectName();
             String errorMessage = error.getDefaultMessage();
             validationErrors.add(new ErrorResponse.ValidationError(fieldName, errorMessage));
         });
