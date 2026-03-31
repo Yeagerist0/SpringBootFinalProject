@@ -42,6 +42,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }
         } catch (Exception ex) {
+            SecurityContextHolder.clearContext();
             log.error("Could not set user authentication in security context", ex);
         }
         
@@ -50,8 +51,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     
     private String getJwtFromRequest(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
-        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
+        if (StringUtils.hasText(bearerToken) && bearerToken.length() >= 7
+                && bearerToken.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            String token = bearerToken.substring(7).trim();
+            return StringUtils.hasText(token) ? token : null;
         }
         return null;
     }
