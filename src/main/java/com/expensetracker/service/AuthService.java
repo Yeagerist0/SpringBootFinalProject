@@ -40,20 +40,22 @@ public class AuthService {
     
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        String username = request.getUsername() == null ? "" : request.getUsername().trim();
+        String email = request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase();
         // Check if username already exists
-        if (userRepository.existsByUsername(request.getUsername())) {
+        if (userRepository.existsByUsername(username)) {
             throw new BadRequestException("Username already exists");
         }
         
         // Check if email already exists
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(email)) {
             throw new BadRequestException("Email already exists");
         }
         
         // Create new user
         User user = new User();
-        user.setUsername(request.getUsername());
-        user.setEmail(request.getEmail());
+        user.setUsername(username);
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
@@ -112,7 +114,12 @@ public class AuthService {
     
     @Transactional
     public AuthResponse refreshToken(RefreshTokenRequest request) {
-        String requestRefreshToken = request.getRefreshToken();
+        String requestRefreshToken = request == null || request.getRefreshToken() == null
+                ? ""
+                : request.getRefreshToken().trim();
+        if (requestRefreshToken.isEmpty()) {
+            throw new UnauthorizedException("Refresh token is required");
+        }
         
         RefreshToken refreshToken = refreshTokenRepository.findByToken(requestRefreshToken)
                 .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
@@ -127,12 +134,13 @@ public class AuthService {
         User user = userRepository.findById(refreshToken.getUserId())
                 .orElseThrow(() -> new UnauthorizedException("User not found"));
         
-        // Generate new access token
+        // Generate new access token and rotate refresh token
         String accessToken = tokenProvider.generateToken(user.getId());
+        String rotatedRefreshToken = createRefreshToken(user.getId());
         
         log.info("Access token refreshed for user: {}", user.getUsername());
         
-        return buildAuthResponse(user, accessToken, requestRefreshToken);
+        return buildAuthResponse(user, accessToken, rotatedRefreshToken);
     }
     
     @Transactional
