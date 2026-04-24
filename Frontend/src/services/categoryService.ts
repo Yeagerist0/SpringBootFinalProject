@@ -8,7 +8,9 @@ export const categoryService = {
   },
 
   getCategory: async (id: string): Promise<Category> => {
-    const response = await apiClient.get<ApiResponse<Category>>(`/categories/${id}`);
+    const response = await apiClient.get<ApiResponse<Category>>(
+      `/categories/${encodeURIComponent(id)}`
+    );
     return response.data.data;
   },
 
@@ -22,13 +24,13 @@ export const categoryService = {
 
   updateCategory: async (id: string, category: Partial<Category>): Promise<Category> => {
     const response = await apiClient.put<ApiResponse<Category>>(
-      `/categories/${id}`,
+      `/categories/${encodeURIComponent(id)}`,
       category
     );
     return response.data.data;
   },
 
   deleteCategory: async (id: string): Promise<void> => {
-    await apiClient.delete(`/categories/${id}`);
+    await apiClient.delete(`/categories/${encodeURIComponent(id)}`);
   },
 };
