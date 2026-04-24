@@ -4,8 +4,8 @@ import { AnalyticsSummary, CategoryBreakdown, MonthlyTrend, ApiResponse } from '
 export const analyticsService = {
   getDashboardSummary: async (startDate?: string, endDate?: string): Promise<AnalyticsSummary> => {
     const params = new URLSearchParams();
-    if (startDate) params.append('startDate', startDate);
-    if (endDate) params.append('endDate', endDate);
+    if (startDate?.trim()) params.append('startDate', startDate.trim());
+    if (endDate?.trim()) params.append('endDate', endDate.trim());
 
     const response = await apiClient.get<ApiResponse<AnalyticsSummary>>(
       `/analytics/dashboard?${params.toString()}`
@@ -15,8 +15,8 @@ export const analyticsService = {
 
   getCategoryBreakdown: async (startDate?: string, endDate?: string): Promise<CategoryBreakdown[]> => {
     const params = new URLSearchParams();
-    if (startDate) params.append('startDate', startDate);
-    if (endDate) params.append('endDate', endDate);
+    if (startDate?.trim()) params.append('startDate', startDate.trim());
+    if (endDate?.trim()) params.append('endDate', endDate.trim());
 
     const response = await apiClient.get<ApiResponse<CategoryBreakdown[]>>(
       `/analytics/category-breakdown?${params.toString()}`
@@ -25,8 +25,11 @@ export const analyticsService = {
   },
 
   getMonthlyTrends: async (months = 6): Promise<MonthlyTrend[]> => {
+    const safeMonths = Number.isFinite(months)
+      ? Math.min(60, Math.max(1, Math.trunc(months)))
+      : 6;
     const response = await apiClient.get<ApiResponse<MonthlyTrend[]>>(
-      `/analytics/monthly-trends?months=${months}`
+      `/analytics/monthly-trends?months=${safeMonths}`
     );
     return response.data.data;
   },
