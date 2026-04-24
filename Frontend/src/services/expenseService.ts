@@ -17,8 +17,8 @@ export const expenseService = {
   getExpenses: async (filters: ExpenseFilters = {}): Promise<PageResponse<Expense>> => {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined) {
-        params.append(key, value.toString());
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, String(value));
       }
     });
 
@@ -29,7 +29,9 @@ export const expenseService = {
   },
 
   getExpense: async (id: string): Promise<Expense> => {
-    const response = await apiClient.get<ApiResponse<Expense>>(`/expenses/${id}`);
+    const response = await apiClient.get<ApiResponse<Expense>>(
+      `/expenses/${encodeURIComponent(id)}`
+    );
     return response.data.data;
   },
 
@@ -40,14 +42,14 @@ export const expenseService = {
 
   updateExpense: async (id: string, expense: Partial<Expense>): Promise<Expense> => {
     const response = await apiClient.put<ApiResponse<Expense>>(
-      `/expenses/${id}`,
+      `/expenses/${encodeURIComponent(id)}`,
       expense
     );
     return response.data.data;
   },
 
   deleteExpense: async (id: string): Promise<void> => {
-    await apiClient.delete(`/expenses/${id}`);
+    await apiClient.delete(`/expenses/${encodeURIComponent(id)}`);
   },
 
   uploadReceipt: async (id: string, file: File): Promise<Expense> => {
@@ -55,7 +57,7 @@ export const expenseService = {
     formData.append('file', file);
 
     const response = await apiClient.post<ApiResponse<Expense>>(
-      `/expenses/${id}/receipt`,
+      `/expenses/${encodeURIComponent(id)}/receipt`,
       formData,
       {
         headers: {
