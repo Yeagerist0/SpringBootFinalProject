@@ -3,6 +3,7 @@ package com.expensetracker.controller;
 import com.expensetracker.dto.budget.BudgetRequest;
 import com.expensetracker.dto.budget.BudgetResponse;
 import com.expensetracker.dto.common.ApiResponse;
+import com.expensetracker.exception.UnauthorizedException;
 import com.expensetracker.security.UserPrincipal;
 import com.expensetracker.service.BudgetService;
 import com.expensetracker.util.RateLimitUtil;
@@ -27,14 +28,22 @@ public class BudgetController {
     
     private final BudgetService budgetService;
     private final RateLimitUtil rateLimitUtil;
+
+    private String requireUserId(UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null || userPrincipal.getId().isBlank()) {
+            throw new UnauthorizedException("Authenticated user required");
+        }
+        return userPrincipal.getId();
+    }
     
     @PostMapping
     @Operation(summary = "Create a new budget", description = "Set up a budget for a category or overall spending")
     public ResponseEntity<ApiResponse<BudgetResponse>> createBudget(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @Valid @RequestBody BudgetRequest request) {
-        rateLimitUtil.checkRateLimit("budget-" + userPrincipal.getId());
-        BudgetResponse response = budgetService.createBudget(userPrincipal.getId(), request);
+        String userId = requireUserId(userPrincipal);
+        rateLimitUtil.checkRateLimit("budget-" + userId);
+        BudgetResponse response = budgetService.createBudget(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Budget created successfully", response));
     }
@@ -43,7 +52,7 @@ public class BudgetController {
     @Operation(summary = "Get all budgets", description = "Retrieve all budgets for the user")
     public ResponseEntity<ApiResponse<List<BudgetResponse>>> getAllBudgets(
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
-        List<BudgetResponse> response = budgetService.getAllBudgets(userPrincipal.getId());
+        List<BudgetResponse> response = budgetService.getAllBudgets(requireUserId(userPrincipal));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -51,7 +60,7 @@ public class BudgetController {
     @Operation(summary = "Get active budgets", description = "Retrieve currently active budgets")
     public ResponseEntity<ApiResponse<List<BudgetResponse>>> getActiveBudgets(
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
-        List<BudgetResponse> response = budgetService.getActiveBudgets(userPrincipal.getId());
+        List<BudgetResponse> response = budgetService.getActiveBudgets(requireUserId(userPrincipal));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -60,7 +69,7 @@ public class BudgetController {
     public ResponseEntity<ApiResponse<BudgetResponse>> getBudgetById(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String budgetId) {
-        BudgetResponse response = budgetService.getBudgetById(userPrincipal.getId(), budgetId);
+        BudgetResponse response = budgetService.getBudgetById(requireUserId(userPrincipal), budgetId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -70,8 +79,9 @@ public class BudgetController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String budgetId,
             @Valid @RequestBody BudgetRequest request) {
-        rateLimitUtil.checkRateLimit("budget-" + userPrincipal.getId());
-        BudgetResponse response = budgetService.updateBudget(userPrincipal.getId(), budgetId, request);
+        String userId = requireUserId(userPrincipal);
+        rateLimitUtil.checkRateLimit("budget-" + userId);
+        BudgetResponse response = budgetService.updateBudget(userId, budgetId, request);
         return ResponseEntity.ok(ApiResponse.success("Budget updated successfully", response));
     }
     
@@ -80,7 +90,7 @@ public class BudgetController {
     public ResponseEntity<ApiResponse<Void>> deleteBudget(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String budgetId) {
-        budgetService.deleteBudget(userPrincipal.getId(), budgetId);
+        budgetService.deleteBudget(requireUserId(userPrincipal), budgetId);
         return ResponseEntity.ok(ApiResponse.success("Budget deleted successfully", null));
     }
 }
