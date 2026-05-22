@@ -4,6 +4,7 @@ import com.expensetracker.dto.common.ApiResponse;
 import com.expensetracker.dto.common.PagedResponse;
 import com.expensetracker.dto.expense.ExpenseRequest;
 import com.expensetracker.dto.expense.ExpenseResponse;
+import com.expensetracker.exception.UnauthorizedException;
 import com.expensetracker.security.UserPrincipal;
 import com.expensetracker.service.ExpenseService;
 import com.expensetracker.util.RateLimitUtil;
@@ -31,14 +32,30 @@ public class ExpenseController {
     
     private final ExpenseService expenseService;
     private final RateLimitUtil rateLimitUtil;
-    
+
+    private String requireUserId(UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null || userPrincipal.getId().isBlank()) {
+            throw new UnauthorizedException("Authenticated user required");
+        }
+        return userPrincipal.getId();
+    }
+
+    private static int clampPage(int page) {
+        return Math.max(0, page);
+    }
+
+    private static int clampSize(int size) {
+        return Math.max(1, Math.min(size, 100));
+    }
+
     @PostMapping
     @Operation(summary = "Create a new expense", description = "Add a new expense entry")
     public ResponseEntity<ApiResponse<ExpenseResponse>> createExpense(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @Valid @RequestBody ExpenseRequest request) {
-        rateLimitUtil.checkRateLimit("expense-" + userPrincipal.getId());
-        ExpenseResponse response = expenseService.createExpense(userPrincipal.getId(), request);
+        String userId = requireUserId(userPrincipal);
+        rateLimitUtil.checkRateLimit("expense-" + userId);
+        ExpenseResponse response = expenseService.createExpense(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Expense created successfully", response));
     }
@@ -53,7 +70,7 @@ public class ExpenseController {
             @Parameter(description = "Sort by field") @RequestParam(defaultValue = "date") String sortBy,
             @Parameter(description = "Sort direction (asc/desc)") @RequestParam(defaultValue = "desc") String sortDir) {
         PagedResponse<ExpenseResponse> response = expenseService.getAllExpenses(
-                userPrincipal.getId(), page, size, sortBy, sortDir);
+                requireUserId(userPrincipal), clampPage(page), clampSize(size), sortBy, sortDir);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -62,7 +79,7 @@ public class ExpenseController {
     public ResponseEntity<ApiResponse<ExpenseResponse>> getExpenseById(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String expenseId) {
-        ExpenseResponse response = expenseService.getExpenseById(userPrincipal.getId(), expenseId);
+        ExpenseResponse response = expenseService.getExpenseById(requireUserId(userPrincipal), expenseId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -78,7 +95,7 @@ public class ExpenseController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         PagedResponse<ExpenseResponse> response = expenseService.getExpensesByDateRange(
-                userPrincipal.getId(), startDate, endDate, page, size);
+                requireUserId(userPrincipal), startDate, endDate, clampPage(page), clampSize(size));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -91,7 +108,7 @@ public class ExpenseController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         PagedResponse<ExpenseResponse> response = expenseService.getExpensesByCategory(
-                userPrincipal.getId(), categoryId, page, size);
+                requireUserId(userPrincipal), categoryId, clampPage(page), clampSize(size));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -101,8 +118,9 @@ public class ExpenseController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String expenseId,
             @Valid @RequestBody ExpenseRequest request) {
-        rateLimitUtil.checkRateLimit("expense-" + userPrincipal.getId());
-        ExpenseResponse response = expenseService.updateExpense(userPrincipal.getId(), expenseId, request);
+        String userId = requireUserId(userPrincipal);
+        rateLimitUtil.checkRateLimit("expense-" + userId);
+        ExpenseResponse response = expenseService.updateExpense(userId, expenseId, request);
         return ResponseEntity.ok(ApiResponse.success("Expense updated successfully", response));
     }
     
@@ -111,7 +129,7 @@ public class ExpenseController {
     public ResponseEntity<ApiResponse<Void>> deleteExpense(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String expenseId) {
-        expenseService.deleteExpense(userPrincipal.getId(), expenseId);
+        expenseService.deleteExpense(requireUserId(userPrincipal), expenseId);
         return ResponseEntity.ok(ApiResponse.success("Expense deleted successfully", null));
     }
     
@@ -122,8 +140,9 @@ public class ExpenseController {
             @PathVariable String expenseId,
             @Parameter(description = "Receipt file (image or PDF)") 
             @RequestParam("file") MultipartFile file) {
-        rateLimitUtil.checkRateLimit("upload-" + userPrincipal.getId());
-        ExpenseResponse response = expenseService.uploadReceipt(userPrincipal.getId(), expenseId, file);
+        String userId = requireUserId(userPrincipal);
+        rateLimitUtil.checkRateLimit("upload-" + userId);
+        ExpenseResponse response = expenseService.uploadReceipt(userId, expenseId, file);
         return ResponseEntity.ok(ApiResponse.success("Receipt uploaded successfully", response));
     }
 }
