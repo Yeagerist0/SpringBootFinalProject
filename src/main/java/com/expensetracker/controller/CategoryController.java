@@ -3,6 +3,7 @@ package com.expensetracker.controller;
 import com.expensetracker.dto.category.CategoryRequest;
 import com.expensetracker.dto.category.CategoryResponse;
 import com.expensetracker.dto.common.ApiResponse;
+import com.expensetracker.exception.UnauthorizedException;
 import com.expensetracker.security.UserPrincipal;
 import com.expensetracker.service.CategoryService;
 import com.expensetracker.util.RateLimitUtil;
@@ -27,14 +28,22 @@ public class CategoryController {
     
     private final CategoryService categoryService;
     private final RateLimitUtil rateLimitUtil;
+
+    private String requireUserId(UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null || userPrincipal.getId().isBlank()) {
+            throw new UnauthorizedException("Authenticated user required");
+        }
+        return userPrincipal.getId();
+    }
     
     @PostMapping
     @Operation(summary = "Create a new category", description = "Create a custom expense/income category")
     public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @Valid @RequestBody CategoryRequest request) {
-        rateLimitUtil.checkRateLimit("category-" + userPrincipal.getId());
-        CategoryResponse response = categoryService.createCategory(userPrincipal.getId(), request);
+        String userId = requireUserId(userPrincipal);
+        rateLimitUtil.checkRateLimit("category-" + userId);
+        CategoryResponse response = categoryService.createCategory(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Category created successfully", response));
     }
@@ -43,7 +52,7 @@ public class CategoryController {
     @Operation(summary = "Get all categories", description = "Retrieve all categories for the user including default ones")
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> getAllCategories(
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
-        List<CategoryResponse> response = categoryService.getAllCategories(userPrincipal.getId());
+        List<CategoryResponse> response = categoryService.getAllCategories(requireUserId(userPrincipal));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -52,7 +61,7 @@ public class CategoryController {
     public ResponseEntity<ApiResponse<CategoryResponse>> getCategoryById(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String categoryId) {
-        CategoryResponse response = categoryService.getCategoryById(userPrincipal.getId(), categoryId);
+        CategoryResponse response = categoryService.getCategoryById(requireUserId(userPrincipal), categoryId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -62,8 +71,9 @@ public class CategoryController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String categoryId,
             @Valid @RequestBody CategoryRequest request) {
-        rateLimitUtil.checkRateLimit("category-" + userPrincipal.getId());
-        CategoryResponse response = categoryService.updateCategory(userPrincipal.getId(), categoryId, request);
+        String userId = requireUserId(userPrincipal);
+        rateLimitUtil.checkRateLimit("category-" + userId);
+        CategoryResponse response = categoryService.updateCategory(userId, categoryId, request);
         return ResponseEntity.ok(ApiResponse.success("Category updated successfully", response));
     }
     
@@ -72,7 +82,7 @@ public class CategoryController {
     public ResponseEntity<ApiResponse<Void>> deleteCategory(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @PathVariable String categoryId) {
-        categoryService.deleteCategory(userPrincipal.getId(), categoryId);
+        categoryService.deleteCategory(requireUserId(userPrincipal), categoryId);
         return ResponseEntity.ok(ApiResponse.success("Category deleted successfully", null));
     }
 }
