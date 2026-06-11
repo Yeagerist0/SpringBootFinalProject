@@ -2,6 +2,8 @@ package com.expensetracker.controller;
 
 import com.expensetracker.dto.analytics.AnalyticsResponse;
 import com.expensetracker.dto.common.ApiResponse;
+import com.expensetracker.exception.BadRequestException;
+import com.expensetracker.exception.UnauthorizedException;
 import com.expensetracker.security.UserPrincipal;
 import com.expensetracker.service.AnalyticsService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +27,13 @@ import java.util.Map;
 public class AnalyticsController {
     
     private final AnalyticsService analyticsService;
+
+    private String requireUserId(UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null || userPrincipal.getId().isBlank()) {
+            throw new UnauthorizedException("Authenticated user required");
+        }
+        return userPrincipal.getId();
+    }
     
     @GetMapping
     @Operation(summary = "Get comprehensive analytics", 
@@ -35,7 +44,7 @@ public class AnalyticsController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @Parameter(description = "End date (yyyy-MM-dd)") 
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        AnalyticsResponse response = analyticsService.getAnalytics(userPrincipal.getId(), startDate, endDate);
+        AnalyticsResponse response = analyticsService.getAnalytics(requireUserId(userPrincipal), startDate, endDate);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -50,7 +59,7 @@ public class AnalyticsController {
             @Parameter(description = "End date (yyyy-MM-dd)") 
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         Map<String, Object> response = analyticsService.getCategoryAnalytics(
-                userPrincipal.getId(), categoryId, startDate, endDate);
+                requireUserId(userPrincipal), categoryId, startDate, endDate);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -61,7 +70,10 @@ public class AnalyticsController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @Parameter(description = "Year (e.g., 2024)") 
             @RequestParam int year) {
-        Map<String, Object> response = analyticsService.getMonthlyComparison(userPrincipal.getId(), year);
+        if (year < 1970 || year > 2100) {
+            throw new BadRequestException("Year must be between 1970 and 2100");
+        }
+        Map<String, Object> response = analyticsService.getMonthlyComparison(requireUserId(userPrincipal), year);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -74,7 +86,7 @@ public class AnalyticsController {
         LocalDate startDate = now.withDayOfMonth(1);
         LocalDate endDate = now.withDayOfMonth(now.lengthOfMonth());
         
-        AnalyticsResponse response = analyticsService.getAnalytics(userPrincipal.getId(), startDate, endDate);
+        AnalyticsResponse response = analyticsService.getAnalytics(requireUserId(userPrincipal), startDate, endDate);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
     
@@ -86,7 +98,7 @@ public class AnalyticsController {
         LocalDate endDate = LocalDate.now();
         LocalDate startDate = endDate.minusDays(30);
         
-        AnalyticsResponse response = analyticsService.getAnalytics(userPrincipal.getId(), startDate, endDate);
+        AnalyticsResponse response = analyticsService.getAnalytics(requireUserId(userPrincipal), startDate, endDate);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }
