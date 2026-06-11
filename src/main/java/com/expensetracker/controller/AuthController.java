@@ -2,6 +2,7 @@ package com.expensetracker.controller;
 
 import com.expensetracker.dto.auth.*;
 import com.expensetracker.dto.common.ApiResponse;
+import com.expensetracker.exception.UnauthorizedException;
 import com.expensetracker.security.UserPrincipal;
 import com.expensetracker.service.AuthService;
 import com.expensetracker.util.RateLimitUtil;
@@ -50,6 +51,9 @@ public class AuthController {
     @PostMapping("/logout")
     @Operation(summary = "User logout", description = "Logout user and invalidate refresh token")
     public ResponseEntity<ApiResponse<Void>> logout(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null || userPrincipal.getId().isBlank()) {
+            throw new UnauthorizedException("Authenticated user required");
+        }
         authService.logout(userPrincipal.getId());
         return ResponseEntity.ok(ApiResponse.success("Logout successful", null));
     }
