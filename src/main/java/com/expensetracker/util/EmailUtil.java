@@ -20,15 +20,20 @@ public class EmailUtil {
     
     @Async("taskExecutor")
     public void sendEmail(String to, String subject, String body) {
+        if (to == null || to.isBlank()) {
+            log.warn("Skipping email dispatch: recipient address is blank");
+            return;
+        }
+        String safeSubject = subject == null ? "" : subject.replaceAll("[\\r\\n]+", " ").trim();
         try {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(fromEmail);
-            message.setTo(to);
-            message.setSubject(subject);
-            message.setText(body);
+            message.setTo(to.trim());
+            message.setSubject(safeSubject);
+            message.setText(body == null ? "" : body);
             
             mailSender.send(message);
-            log.info("Email sent successfully to: {}", to);
+            log.info("Email sent successfully to: {}", to.trim());
         } catch (Exception e) {
             log.error("Failed to send email to: {}", to, e);
         }
