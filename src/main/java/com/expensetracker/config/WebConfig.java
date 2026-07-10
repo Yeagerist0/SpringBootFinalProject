@@ -25,9 +25,19 @@ public class WebConfig implements WebMvcConfigurer {
     
     @Override
     public void addCorsMappings(CorsRegistry registry) {
+        String[] methods = java.util.Arrays.stream((allowedMethods == null ? "GET" : allowedMethods).split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
+        String[] origins = allowedOrigins == null
+                ? new String[0]
+                : java.util.Arrays.stream(allowedOrigins)
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .toArray(String[]::new);
         registry.addMapping("/api/**")
-                .allowedOrigins(allowedOrigins)
-                .allowedMethods(allowedMethods.split(","))
+                .allowedOrigins(origins)
+                .allowedMethods(methods)
                 .allowedHeaders(allowedHeaders)
                 .allowCredentials(allowCredentials)
                 .maxAge(maxAge);
