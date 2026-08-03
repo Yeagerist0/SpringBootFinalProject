@@ -3,6 +3,7 @@ package com.expensetracker.service;
 import com.expensetracker.dto.expense.ExpenseRequest;
 import com.expensetracker.exception.BadRequestException;
 import com.expensetracker.model.Category;
+import com.expensetracker.model.Expense;
 import com.expensetracker.repository.CategoryRepository;
 import com.expensetracker.repository.ExpenseRepository;
 import com.expensetracker.util.FileUploadUtil;
@@ -18,14 +19,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 class ExpenseServiceTest {
+    private ExpenseRepository expenseRepository;
     private CategoryRepository categoryRepository;
     private ExpenseService expenseService;
 
     @BeforeEach
     void setUp() {
+        expenseRepository = Mockito.mock(ExpenseRepository.class);
         categoryRepository = Mockito.mock(CategoryRepository.class);
         expenseService = new ExpenseService(
-                Mockito.mock(ExpenseRepository.class),
+                expenseRepository,
                 categoryRepository,
                 new FileUploadUtil(),
                 null
@@ -52,5 +55,15 @@ class ExpenseServiceTest {
     void rejectsInvertedDateRange() {
         assertThrows(BadRequestException.class, () ->
                 expenseService.getExpensesByDateRange("user-1", LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 1), 0, 10));
+    }
+
+    @Test
+    void rejectsCrossUserReadOnGetExpenseById() {
+        Expense e = new Expense();
+        e.setId("exp-1");
+        e.setUserId("other-user");
+        when(expenseRepository.findById("exp-1")).thenReturn(Optional.of(e));
+
+        assertThrows(BadRequestException.class, () -> expenseService.getExpenseById("user-1", "exp-1"));
     }
 }
